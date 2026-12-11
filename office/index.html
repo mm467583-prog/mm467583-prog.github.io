@@ -118,7 +118,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 14px 90px}
 .pill.err{color:var(--bad);border-color:#4a2030}
 .who{font-size:11.5px;color:var(--cyan)}
 .task .out{margin-top:10px;font-size:13.5px;line-height:1.75;color:#d7e2f7;
-  background:#080e1c;border:1px solid #16233c;border-radius:10px;padding:10px;max-height:230px;overflow:auto}
+  background:#080e1c;border:1px solid #16233c;border-radius:10px;padding:10px;max-height:320px;overflow:auto}
 .task .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .task .acts button{padding:6px 11px;font-size:12.5px}
 .handoff{margin-top:8px;font-size:12px;color:var(--warn);background:#1a1508;border:1px solid #3d3216;
@@ -157,7 +157,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 14px 90px}
 .tabpane#paneChat .chat{flex:1;min-height:0}
 .dlv{background:#0b1224;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
 .dlv h4{font-size:13px;margin-bottom:6px;color:var(--cyan)}
-.dlv .out{font-size:13px;line-height:1.75;color:#d7e2f7;max-height:200px;overflow:auto}
+.dlv .out{font-size:13px;line-height:1.75;color:#d7e2f7;max-height:340px;overflow:auto}
 .mh{font-weight:700;color:#cfe0ff;margin:7px 0 3px}
 .ln{margin:1px 0}
 .mdt{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}
@@ -184,6 +184,15 @@ pre{background:#060b16;border:1px solid #16233c;border-radius:8px;padding:8px;ov
 .hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.6}
 
 /* ---------- toast ---------- */
+.vbody{background:#070d1a;border:1px solid #16233c;border-radius:12px;padding:12px;
+  max-height:52vh;overflow:auto;font-size:13.5px;line-height:1.8;color:#dbe5f8}
+.drow{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;
+  padding:10px 12px;margin-bottom:8px;background:#0b1224}
+.drow .dt{flex:1;min-width:0}
+.drow .dt b{font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drow .dt span{font-size:11.5px;color:var(--muted)}
+.drow .da{display:flex;gap:6px;flex:0 0 auto}
+.drow .da button{padding:5px 9px;font-size:12px}
 #toast{position:fixed;bottom:18px;right:50%;transform:translateX(50%) translateY(20px);z-index:90;
   background:#12203a;border:1px solid #26406b;color:var(--txt);padding:10px 16px;border-radius:12px;
   font-size:13px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
@@ -201,6 +210,7 @@ pre{background:#060b16;border:1px solid #16233c;border-radius:8px;padding:8px;ov
     </div>
   </div>
   <div class="top-actions">
+    <button id="btnDeliv" title="التسليمات">📦 <span class="lbl">التسليمات</span></button>
     <button id="btnView" title="تبديل العرض">▦ <span class="lbl">بطاقات</span></button>
     <button id="btnBoard" title="لوحة المهام">📋 <span class="lbl">المهام</span></button>
     <button id="btnSettings" title="الإعدادات">⚙ <span class="lbl">الإعدادات</span></button>
@@ -340,6 +350,31 @@ pre{background:#060b16;border:1px solid #16233c;border-radius:8px;padding:8px;ov
     <div class="foot">
       <button class="primary" id="btnHire">عينه</button>
       <button onclick="Office.closeHire()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="delivModal">
+  <div class="back" onclick="Office.closeDeliverables()"></div>
+  <div class="card" style="width:min(720px,100%)">
+    <button class="ghost" style="position:absolute;top:12px;left:12px;padding:6px 10px" onclick="Office.closeDeliverables()">✕</button>
+    <h3>التسليمات</h3>
+    <p class="sub">كل اللي الموظفين سلّموه، في مكان واحد. دوس على أي تسليم تشوفه كامل وتنسخه أو تنزّله.</p>
+    <div id="delivList"></div>
+  </div>
+</div>
+
+<div class="modal" id="viewerModal">
+  <div class="back" onclick="Office.closeViewer()"></div>
+  <div class="card" style="width:min(820px,100%)">
+    <button class="ghost" style="position:absolute;top:12px;left:12px;padding:6px 10px" onclick="Office.closeViewer()">✕</button>
+    <h3 id="vTitle">—</h3>
+    <p class="sub" id="vMeta"></p>
+    <div class="vbody" id="vBody"></div>
+    <div class="foot">
+      <button class="primary" id="vCopy">كوبي</button>
+      <button id="vDown">تنزيل ملف</button>
+      <button id="vEmp">افتح الموظف</button>
     </div>
   </div>
 </div>
@@ -711,7 +746,9 @@ function renderTasks(){
       out+
       '<div class="acts">'+
         (t.status==='new'||t.status==='error'?'<button class="primary" data-run="'+esc(t.id)+'">شغّلها</button>':'')+
-        (t.status==='done'?'<button data-copy="'+esc(t.id)+'">كوبي التسليم</button>':'')+
+        (t.status==='done'?'<button class="primary" data-view="'+esc(t.id)+'">شوف التسليم</button>':'')+
+        (t.status==='done'?'<button data-copy="'+esc(t.id)+'">كوبي</button>':'')+
+        (t.status==='done'?'<button data-down="'+esc(t.id)+'">تنزيل</button>':'')+
         (emp?'<button data-open="'+esc(emp.id)+'">افتح الموظف</button>':'')+
         '<button class="danger ghost" data-del="'+esc(t.id)+'">امسح</button>'+
       '</div></div>';
@@ -723,7 +760,82 @@ function renderTasks(){
     var t=state.tasks.filter(function(x){return x.id===b.getAttribute('data-copy');})[0];
     copy(clean(t.output));
   }); });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-view]'),function(b){ b.addEventListener('click',function(){
+    openViewer(b.getAttribute('data-view'));
+  }); });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-down]'),function(b){ b.addEventListener('click',function(){
+    downloadTask(b.getAttribute('data-down'));
+  }); });
 }
+function fmtTime(ts){
+  try{ return new Date(ts).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }
+  catch(e){ return ''; }
+}
+function slug(t){
+  return String(t||'تسليم').replace(/[\\/:*?"<>|\n\r]+/g,' ').trim().slice(0,60);
+}
+function downloadTask(id){
+  var t=state.tasks.filter(function(x){return x.id===id;})[0];
+  if(!t||!t.output){ toast('مفيش تسليم في المهمة دي'); return; }
+  var emp=state.employees.filter(function(e){return e.id===t.assignee;})[0];
+  var body='# '+t.title+'\n\n';
+  body+='الموظف: '+(emp?emp.name+' — '+emp.role:'')+'\n';
+  body+='التاريخ: '+fmtTime(t.updatedAt||t.createdAt)+'\n';
+  if(t.from) body+='جاية من: '+t.from+'\n';
+  body+='\n---\n\n'+clean(t.output)+'\n';
+  try{
+    var blob=new Blob([body],{type:'text/markdown;charset=utf-8'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=slug(t.title)+'.md';
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+    toast('اتنزّل');
+  }catch(e){ toast('المتصفح مش راضي ينزّل — استخدم كوبي'); }
+}
+var viewTaskId=null;
+function openViewer(id){
+  var t=state.tasks.filter(function(x){return x.id===id;})[0];
+  if(!t) return;
+  viewTaskId=id;
+  var emp=state.employees.filter(function(e){return e.id===t.assignee;})[0];
+  document.getElementById('vTitle').textContent=t.title;
+  document.getElementById('vMeta').textContent=(emp?emp.name+' — '+emp.role+' • ':'')+fmtTime(t.updatedAt||t.createdAt)+(t.from?' • من '+t.from:'');
+  document.getElementById('vBody').innerHTML=md(clean(t.output||t.error||'مفيش نص'));
+  document.getElementById('viewerModal').classList.add('open');
+}
+function closeViewer(){ document.getElementById('viewerModal').classList.remove('open'); }
+function openDeliverables(){
+  var box=document.getElementById('delivList');
+  var done=state.tasks.filter(function(t){return t.output;});
+  if(!done.length){
+    box.innerHTML='<div class="empty">لسه مفيش تسليمات. شغّل مهمة على أي موظف وارجع هنا.</div>';
+  }else{
+    box.innerHTML=done.map(function(t){
+      var emp=state.employees.filter(function(e){return e.id===t.assignee;})[0];
+      return '<div class="drow"><div class="dt"><b>'+esc(t.title)+'</b>'+
+        '<span>'+esc(emp?emp.name+' — '+emp.role:'')+' • '+esc(fmtTime(t.updatedAt||t.createdAt))+
+        (t.from?' • من '+esc(t.from):'')+' • '+String(clean(t.output)).length+' حرف</span></div>'+
+        '<div class="da"><button class="primary" data-vv="'+esc(t.id)+'">اعرض</button>'+
+        '<button data-vc="'+esc(t.id)+'">كوبي</button>'+
+        '<button data-vd="'+esc(t.id)+'">تنزيل</button></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-vv]'),function(b){
+      b.addEventListener('click',function(){ openViewer(b.getAttribute('data-vv')); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-vc]'),function(b){
+      b.addEventListener('click',function(){
+        var t=state.tasks.filter(function(x){return x.id===b.getAttribute('data-vc');})[0];
+        copy(clean(t.output));
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-vd]'),function(b){
+      b.addEventListener('click',function(){ downloadTask(b.getAttribute('data-vd')); });
+    });
+  }
+  document.getElementById('delivModal').classList.add('open');
+}
+function closeDeliverables(){ document.getElementById('delivModal').classList.remove('open'); }
 function delTask(id){
   state.tasks=state.tasks.filter(function(t){return t.id!==id;});
   save(); render();
@@ -811,7 +923,9 @@ function renderWork(){
       (t.error?'<div class="out" style="color:#ffb3b3">'+esc(t.error)+'</div>':'')+
       '<div class="acts">'+
         (t.status==='new'||t.status==='error'?'<button class="primary" data-wrun="'+esc(t.id)+'">شغّلها</button>':'')+
+        (t.output?'<button data-wview="'+esc(t.id)+'">عرض كامل</button>':'')+
         (t.output?'<button data-wcopy="'+esc(t.id)+'">كوبي</button>':'')+
+        (t.output?'<button data-wdown="'+esc(t.id)+'">تنزيل</button>':'')+
       '</div></div>';
   }).join('');
   Array.prototype.forEach.call(box.querySelectorAll('[data-wrun]'),function(b){
@@ -822,6 +936,12 @@ function renderWork(){
       var t=state.tasks.filter(function(x){return x.id===b.getAttribute('data-wcopy');})[0];
       copy(clean(t.output));
     });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-wview]'),function(b){
+    b.addEventListener('click',function(){ openViewer(b.getAttribute('data-wview')); });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('[data-wdown]'),function(b){
+    b.addEventListener('click',function(){ downloadTask(b.getAttribute('data-wdown')); });
   });
 }
 function sendMessage(){
@@ -1003,9 +1123,21 @@ window.Office={
   openSettings:openSettings, closeSettings:closeSettings,
   openHire:openHire, closeHire:closeHire, closeDrawer:closeDrawer,
   openEmployee:openEmployee, runTask:runTask,
+  openDeliverables:openDeliverables, closeDeliverables:closeDeliverables,
+  openViewer:openViewer, closeViewer:closeViewer, downloadTask:downloadTask,
   onRoomReady:function(){ applyView(); syncRoom(); }
 };
 
+document.getElementById('btnDeliv').addEventListener('click',openDeliverables);
+document.getElementById('vCopy').addEventListener('click',function(){
+  var t=state.tasks.filter(function(x){return x.id===viewTaskId;})[0];
+  if(t) copy(clean(t.output));
+});
+document.getElementById('vDown').addEventListener('click',function(){ if(viewTaskId) downloadTask(viewTaskId); });
+document.getElementById('vEmp').addEventListener('click',function(){
+  var t=state.tasks.filter(function(x){return x.id===viewTaskId;})[0];
+  if(t){ closeViewer(); openEmployee(t.assignee); }
+});
 document.getElementById('btnView').addEventListener('click',function(){
   state.view=(state.view||'3d')==='3d'?'cards':'3d';
   save(); applyView();
